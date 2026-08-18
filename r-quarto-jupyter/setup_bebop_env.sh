@@ -6,6 +6,7 @@
 #   ~/local/quarto-1.9.38/         Quarto
 #   ~/.local/bin/{R,Rscript,quarto}  wrappers / symlinks
 #   ~/.vscode-server/data/Machine/settings.json  (merged in; backed up first)
+#   ~/.positron-server/data/Machine/settings.json  (same, for Positron's R discovery)
 #   ~/miniforge3/share/jupyter/kernels/ir/kernel.json  (rewritten to absolute R path)
 #
 # Idempotent: re-running skips already-installed pieces.
@@ -191,6 +192,19 @@ merge_vscode_settings() {
   "$MINIFORGE/bin/python" "$SCRIPT_DIR/merge_vscode_settings.py"
 }
 
+# Positron runs its own R discovery and ignores the r.rterm.linux / r.rpath.linux
+# keys set above, rejecting the ~/.local/bin/R wrapper because it is not a full R
+# front-end script. This points Positron at the real conda front-end instead.
+# Non-fatal on purpose: Positron is optional, and the environment install above
+# is already complete by this point, so a problem here should not fail the run.
+merge_positron_settings() {
+  step "Positron Machine settings.json"
+  if ! "$MINIFORGE/bin/python" "$SCRIPT_DIR/merge_positron_settings.py" "$MINIFORGE/bin/R"; then
+    log "[warn] Positron settings not written (see above)."
+    log "       Harmless if you don't use Positron. R in VSCode is unaffected."
+  fi
+}
+
 install_vscode_extensions() {
   step "VSCode extensions (Remote-SSH host)"
   local code_cli
@@ -295,6 +309,7 @@ main() {
   install_wrappers
   fix_irkernel_kernelspec
   merge_vscode_settings
+  merge_positron_settings
   install_vscode_extensions
   run_smoke_tests
   final_message

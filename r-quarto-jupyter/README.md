@@ -40,6 +40,9 @@ Then open VSCode locally → Remote-SSH to `bebop` → reload window → follow
 - [`setup_bebop_env.sh`](setup_bebop_env.sh) — idempotent shell installer
 - [`merge_vscode_settings.py`](merge_vscode_settings.py) — JSON merger for
   `~/.vscode-server/data/Machine/settings.json` (invoked by the shell script)
+- [`merge_positron_settings.py`](merge_positron_settings.py) — the same for
+  `~/.positron-server/data/Machine/settings.json`, pointing Positron's R
+  discovery at the conda R front-end (also invoked by the shell script)
 - [`test/`](test/) — `smoke.qmd`, `smoke.Rmd`, `smoke.ipynb` for verifying
   the install end-to-end
 

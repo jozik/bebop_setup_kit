@@ -58,14 +58,18 @@ What it does, in order:
 7. **VSCode Machine settings** — merges seven R/Quarto keys into
    `~/.vscode-server/data/Machine/settings.json` (file backed up first; existing keys
    preserved).
-8. **VSCode extensions** — installs `reditorsupport.r`, `quarto.quarto`,
+8. **Positron Machine settings** — merges two keys into
+   `~/.positron-server/data/Machine/settings.json`, pointing Positron at the conda R
+   front-end. Only matters if you use Positron. The step warns and continues on
+   failure rather than failing the install. See §5 for why it is needed.
+9. **VSCode extensions** — installs `reditorsupport.r`, `quarto.quarto`,
    `ms-toolsai.jupyter` on the remote.
    *If you have never opened VSCode Remote-SSH to Bebop yet*, the script will print
    a warning and skip this step — re-run after your first connection.
-9. **Smoke tests** — headless-renders `test/smoke.qmd`, `test/smoke.Rmd`, and
-   executes `test/smoke.ipynb` with both kernels. Output is "[pass]" / "[fail]" per
-   test; the script exits nonzero if any failed.
-10. **Done** — prints next-step instructions.
+10. **Smoke tests** — headless-renders `test/smoke.qmd`, `test/smoke.Rmd`, and
+    executes `test/smoke.ipynb` with both kernels. Output is "[pass]" / "[fail]" per
+    test; the script exits nonzero if any failed.
+11. **Done** — prints next-step instructions.
 
 The script is **idempotent**: re-running it skips anything already installed. Safe to
 re-run after a partial failure or after updates to this kit.
@@ -221,6 +225,22 @@ You haven't connected to Bebop via VSCode Remote-SSH yet. Connect once, then
 re-run `bash setup_bebop_env.sh` — it will find the CLI and finish the extension
 install.
 
+### Positron says "All discovered R installations are unusable"
+
+Positron ignores the `r.rterm.linux` / `r.rpath.linux` keys used by the vscode-R extension and runs its own R discovery. On Linux that discovery only accepts a binary whose contents include both the literal comment `Shell wrapper for R executable` and an `R_HOME_DIR` assignment, which is the shape of a real R front-end script. The `~/.local/bin/R` wrapper this kit installs is a two-line `exec` shim, so Positron logs `Binary is not a shell script wrapping the executable` and rejects it.
+
+The installer handles this by pointing `positron.r.customBinaries` at the real conda front-end at `~/miniforge3/bin/R`, which does carry both markers, and adding the shim to `positron.r.interpreters.exclude` so it stops being reported as an invalid installation. Both settings need a Positron restart to take effect.
+
+The shim itself is deliberate and should stay, since vscode-R needs it. The two editors are configured separately rather than one being changed to suit the other.
+
+If it still fails, run the merge by hand to see the diagnostics:
+
+```bash
+~/miniforge3/bin/python merge_positron_settings.py ~/miniforge3/bin/R
+```
+
+The exclude list holds the same path twice on purpose. Positron resolves candidates before comparing them against the list, and on LCRC `$HOME` is `/home/<user>` symlinked to `/gpfs/fs1/home/<user>`, so a nominal-only entry never matches.
+
 ### One of the smoke tests failed
 
 Read the script's preceding output to see which step failed. Most causes:
@@ -242,11 +262,12 @@ Read the script's preceding output to see which step failed. Most causes:
 | `~/.local/bin/R`, `~/.local/bin/Rscript` | wrappers that exec the conda R |
 | `~/.local/bin/quarto` | symlink to `~/local/quarto-1.9.38/bin/quarto` |
 | `~/.vscode-server/data/Machine/settings.json` | R/Quarto VSCode keys (merged, backed up) |
+| `~/.positron-server/data/Machine/settings.json` | Positron R discovery keys (merged, backed up) |
 | `~/miniforge3/share/jupyter/kernels/{python3,ir}/kernel.json` | Jupyter kernelspecs |
 
 Nothing system-wide is touched. Removing `~/miniforge3`, `~/local/quarto-*`, the
-wrappers in `~/.local/bin/`, and the seven keys from settings.json fully reverses
-the install.
+wrappers in `~/.local/bin/`, the seven keys from the VSCode settings.json, and the
+two keys from the Positron one fully reverses the install.
 
 ---
 
