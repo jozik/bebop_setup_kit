@@ -194,6 +194,20 @@ terminal). Until a session is attached, there's nowhere for **Run Cell** to send
 the chunk, so clicking it appears to do nothing. Open the R terminal and the
 status bar flips to **"R: (attached)"**; Run Cell then works.
 
+### `R: Create R Terminal` prints the R banner but never shows a `>` prompt
+
+vscode-R 3.x attaches the terminal through its own bundled copy of the `sess` package, which it installs on first use into `~/.vscode-server/data/User/globalStorage/reditorsupport.r/sess/`. That setup takes a `.setup-lock` directory and never clears a stale one, so if an earlier attempt was interrupted (Ctrl+C, a crashed window, a failed install), every new R terminal waits five minutes on the leftover lock and then gives up. Pressing Ctrl+C in the hung terminal gives you a working prompt but no session watcher.
+
+Close every R terminal, then remove the lock from any R session:
+
+```r
+root <- "~/.vscode-server/data/User/globalStorage/reditorsupport.r"
+(locks <- list.files(root, pattern = "^\\.setup-lock$", all.files = TRUE, recursive = TRUE, include.dirs = TRUE, full.names = TRUE))
+unlink(locks, recursive = TRUE)
+```
+
+Reload the window and run `R: Create R Terminal` again. If VS Code asks for permission to prepare `sess`, accept within three minutes. The install needs the `later` package, which the installer provides from conda-forge (`r-later`) because conda R cannot compile packages.
+
 ### Workspace Viewer is empty even though I'm in R
 
 You launched R from a bash terminal instead of via `R: Create R Terminal`. Close
