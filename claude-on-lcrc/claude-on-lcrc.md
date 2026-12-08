@@ -279,7 +279,7 @@ Host bcn
     RemoteCommand ssh -Y dis-00NN
 
 Host bcn-vscode
-    HostName bebop.lcrc.anl.gov
+    HostName beboplogin1.lcrc.anl.gov
     ProxyJump login-gce
     User <your-username>
     IdentityFile ~/.ssh/<your-lcrc-private-key>
@@ -291,6 +291,8 @@ Host bcn-vscode
 `ssh bcn` now takes you through Bebop (with Duo) to a shell on the compute node. Because of the `RemoteCommand`, `scp` and `rsync` do not work with these aliases. Use `b` for file transfers instead, since your home directory is shared between the login and compute nodes.
 
 The `bcn-vscode` entry needs the extra port forward because the VS Code server runs on the compute node, while VS Code's own tunnel ends on the Bebop login node. Pinning the server to a fixed `<port>` and forwarding that port from the login node to the compute node connects the two. Pick any unused high port (for example, a number between 20000 and 60000). Choose your own number rather than copying a colleague's, since the port is opened on a shared login node.
+
+`bcn-vscode` names a specific login node (`beboplogin1` here) instead of the round-robin `bebop.lcrc.anl.gov`. The forwarded port then always opens on the same login node, so you know where to go if you need to clean it up (see below). Using the login node that hosts your `argo-shim` session keeps everything in one place.
 
 ### Configure VS Code for RemoteCommand
 
@@ -316,4 +318,21 @@ In VS Code's Remote Explorer, connect to `bcn-vscode`. Then follow the same Open
 >
 > VS Code cannot answer this prompt, so the connection hangs. From a Bebop login node, remove the stale entry once with `ssh-keygen -R <IP address from the warning>`. Afterward, `ssh dis-00NN` from the login node should log in with no prompt.
 
-**Troubleshooting.** A forward failure on `<port>` means someone else (or a leftover session of yours) holds that port on the login node, so pick a different port and update it in both the SSH config and `serverPickPortsFromRange`. If the log shows the server listening on a different port, an old VS Code server is still running on the compute node. Run `pkill -u $USER -f vscode-server` there and reconnect.
+### Clean up a stuck port forward
+
+If VS Code disconnects uncleanly, the inner `ssh` on the login node can keep running and hold `<port>`. The next connection then fails with a forward error such as `bind [127.0.0.1]:<port>: Address already in use`. To clear it, log in to the login node named in `bcn-vscode` (here `ssh b1`) and run:
+
+```bash
+# Show your processes holding the forward
+pgrep -u $USER -af -- "-L <port>:localhost"
+
+# Kill them
+pkill -u $USER -f -- "-L <port>:localhost"
+
+# Confirm the port is free (no output means free)
+ss -ltn | grep ":<port> "
+```
+
+If `ss` still shows the port in use after the `pkill`, another user holds it. Pick a different port and update it in both the SSH config and `serverPickPortsFromRange`.
+
+If the Remote-SSH log shows the VS Code server listening on a port other than `<port>`, an old server is still running on the compute node. Run `ssh bcn` to get a shell there, run `pkill -u $USER -f vscode-server`, and reconnect.
