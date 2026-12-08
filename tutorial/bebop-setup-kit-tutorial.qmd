@@ -89,9 +89,10 @@ Two gotchas to flag live: argo-shim is pinned to one login node, and the base po
   ```
   argo-shim node: dis-00NN
   ```
-- Add a local SSH entry (`bcn`) that **ProxyJumps** through Bebop → connect in VSCode
+- Add local SSH entries that log in to Bebop and run `ssh dis-00NN` via **RemoteCommand** (DIS nodes accept only hostbased auth from login nodes): `bcn` for the terminal, `bcn-vscode` for VSCode
+- Enable `remote.SSH.enableRemoteCommand` and pin the VSCode server port for `bcn-vscode` → connect in VSCode
 
-Ports are derived per-user automatically — nothing to set by hand on the compute side.
+The argo-shim ports are derived per-user automatically. The only port you choose is the VSCode server port for `bcn-vscode`.
 
 ## Hands-on demonstration {.smaller}
 
@@ -99,6 +100,6 @@ Same order as the slides (prereqs: GCE account + LCRC SSH key; VSCode Remote-SSH
 
 1. **`r-quarto-jupyter`** — run `setup_bebop_env.sh`, open a `.qmd` / `.ipynb`, render a plot inline
 2. **`claude-on-lcrc`** — reattach the `argo-shim` tmux session, confirm `✅`, smoke-test Claude via the star icon
-3. **`agent-bits`** — submit with `submit-argo-shim.sh`, connect to `bcn`, do real work (env **and** Claude both here)
+3. **`agent-bits`** — submit with `submit-argo-shim.sh`, connect to `bcn-vscode`, do real work (env **and** Claude both here)
 
 **Resources** — repo `github.com/jozik/bebop_setup_kit` · on Bebop `/lcrc/project/EMEWS/bebop_setup_kit` · jozik@anl.gov

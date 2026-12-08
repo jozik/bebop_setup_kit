@@ -261,43 +261,59 @@ argo-shim node: dis-00NN
 
 **Note that hostname** — you'll need it for the SSH config below (it's also written to `~/argo-shim-node.txt`). The script derives the same ports the login-node tunnel uses, so the two ends connect automatically — there are no port numbers to set by hand on the compute side. If you've cloned your own copy of the repository you can adjust the account/queue/walltime in [`agent-bits/argo-shim.qsub`](../agent-bits/argo-shim.qsub) if your allocation differs.
 
-### Add an SSH config entry for the compute node
+### Add SSH config entries for the compute node
 
-On your **local** machine, add an entry that ProxyJumps through Bebop to reach the compute node (replace `dis-00NN` with the hostname the submit script printed):
+The DIS nodes accept only hostbased authentication from the Bebop login nodes. They reject SSH keys, so a `ProxyJump` entry that authenticates to the compute node from your laptop fails with `Permission denied (publickey,hostbased)`. Instead, log in to Bebop and run `ssh dis-00NN` there with `RemoteCommand`.
+
+On your **local** machine, add two entries (replace `dis-00NN` with the hostname the submit script printed). `bcn` is for terminal logins and `bcn-vscode` is for VS Code:
 
 ```sshconfig
 Host bcn
-    HostName dis-00NN
-    ProxyJump b
+    HostName bebop.lcrc.anl.gov
+    ProxyJump login-gce
     User <your-username>
     IdentityFile ~/.ssh/<your-lcrc-private-key>
     ForwardX11Trusted yes
     UseKeychain yes
+    RequestTTY yes
+    RemoteCommand ssh -Y dis-00NN
+
+Host bcn-vscode
+    HostName bebop.lcrc.anl.gov
+    ProxyJump login-gce
+    User <your-username>
+    IdentityFile ~/.ssh/<your-lcrc-private-key>
+    UseKeychain yes
+    RequestTTY yes
+    RemoteCommand ssh -o ExitOnForwardFailure=yes -L <port>:localhost:<port> dis-00NN
+```
+
+`ssh bcn` now takes you through Bebop (with Duo) to a shell on the compute node. Because of the `RemoteCommand`, `scp` and `rsync` do not work with these aliases. Use `b` for file transfers instead, since your home directory is shared between the login and compute nodes.
+
+The `bcn-vscode` entry needs the extra port forward because the VS Code server runs on the compute node, while VS Code's own tunnel ends on the Bebop login node. Pinning the server to a fixed `<port>` and forwarding that port from the login node to the compute node connects the two. Pick any unused high port (for example, a number between 20000 and 60000). Choose your own number rather than copying a colleague's, since the port is opened on a shared login node.
+
+### Configure VS Code for RemoteCommand
+
+Remote-SSH ignores `RemoteCommand` by default. Add these to your local VS Code `settings.json`, using the same `<port>` as above:
+
+```json
+"remote.SSH.enableRemoteCommand": true,
+"remote.SSH.useLocalServer": true,
+"remote.SSH.serverPickPortsFromRange": { "bcn-vscode": "<port>-<port>" }
 ```
 
 ### Connect from VS Code
 
-In VS Code's Remote Explorer, connect to `bcn`. Then follow the same Open Folder + Claude star icon steps from Section 6.
+In VS Code's Remote Explorer, connect to `bcn-vscode`. Then follow the same Open Folder + Claude star icon steps from Section 6. In the Remote-SSH output log, a successful connection shows `listeningOn==127.0.0.1:<port>==`.
 
-> **First connection to a new DIS node prompts for the host key.** Your job lands on a different `dis-00NN` each time, so the first time you reach a given node VS Code opens a small input box containing the SSH host authenticity prompt:
+> **Clear stale host keys on Bebop first.** The inner `ssh dis-00NN` runs on the login node and checks the host key against your Bebop `~/.ssh/known_hosts`. If a node was reimaged, that file can hold an outdated entry, and `ssh` stops at a prompt like this:
 >
 > ```
-> The authenticity of host 'dis-0003 (<no hostip for proxy command>)' can't be established.
-> RSA key fingerprint is: SHA256:...
-> This host key is known by the following other names/addresses:
->     ~/.ssh/known_hosts:141: dis-0001
->     ~/.ssh/known_hosts:142: dis-0005
-> Are you sure you want to continue connecting (yes/no/[fingerprint])?
+> Warning: the RSA host key for 'dis-0001' differs from the key for the IP address '10.70.132.91'
+> Offending key for IP in /home/<your-username>/.ssh/known_hosts:13
+> Are you sure you want to continue connecting (yes/no)?
 > ```
 >
-> Type the full word `yes` and press Enter. Pressing Escape, or answering anything else, fails the connection with an error that does not make the cause obvious. The part about the key being "known by the following other names" is expected rather than a warning sign, because the DIS condo nodes share a host key, so you have already trusted this same key under a different node name.
+> VS Code cannot answer this prompt, so the connection hangs. From a Bebop login node, remove the stale entry once with `ssh-keygen -R <IP address from the warning>`. Afterward, `ssh dis-00NN` from the login node should log in with no prompt.
 
-To stop being asked on every new node, add `StrictHostKeyChecking accept-new` to the `bcn` entry. That accepts a node you have not seen before without prompting, while still refusing to connect if a key you already trust ever changes:
-
-```sshconfig
-Host bcn
-    HostName dis-00NN
-    ProxyJump b
-    StrictHostKeyChecking accept-new
-    ...
-```
+**Troubleshooting.** A forward failure on `<port>` means someone else (or a leftover session of yours) holds that port on the login node, so pick a different port and update it in both the SSH config and `serverPickPortsFromRange`. If the log shows the server listening on a different port, an old VS Code server is still running on the compute node. Run `pkill -u $USER -f vscode-server` there and reconnect.
