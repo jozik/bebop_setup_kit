@@ -25,8 +25,16 @@ CONDA_PACKAGES=(
   r-base r-svglite r-ragg r-cairo r-httpgd
   r-knitr r-rmarkdown r-languageserver r-irkernel
   r-data.table r-ggplot2 r-ggally r-foreach r-doparallel r-gridextra r-dplyr
+  r-later
   jupyter ipykernel numpy pandas matplotlib scipy
 )
+
+# R packages not on conda-forge, installed into the conda R library.
+# sess is required by vscode-R 3.x's session watcher (R terminal attach) and is
+# published on the REditorSupport R-universe. Its compiled dependency (later)
+# comes from conda-forge above, because conda R has no compiler toolchain.
+CRAN_PACKAGES=(sess)
+CRAN_REPO="c('https://reditorsupport.r-universe.dev', 'https://cran.r-project.org/')"
 
 # ---------- paths ----------
 MINIFORGE="$HOME/miniforge3"
@@ -108,6 +116,27 @@ conda_install_packages() {
   # forcing conda-forge avoids UnavailableInvalidChannel errors.
   "$MINIFORGE/bin/conda" install -n base -y \
     --override-channels -c conda-forge "${needed[@]}"
+}
+
+# Non-fatal on purpose: these only back optional editor features, and a failed
+# source build should not abort the rest of the install.
+install_cran_packages() {
+  step "Extra R packages (${CRAN_PACKAGES[*]})"
+  local rscript="$MINIFORGE/bin/Rscript"
+  local pkg
+  for pkg in "${CRAN_PACKAGES[@]}"; do
+    if "$rscript" -e "quit(status = !requireNamespace('$pkg', quietly = TRUE))" >/dev/null 2>&1; then
+      log "[skip] $pkg already installed"
+      continue
+    fi
+    log "installing $pkg from $CRAN_REPO"
+    if "$rscript" -e "install.packages('$pkg', repos = $CRAN_REPO)" \
+       && "$rscript" -e "quit(status = !requireNamespace('$pkg', quietly = TRUE))" >/dev/null 2>&1; then
+      log "installed $pkg"
+    else
+      log "[warn] $pkg install failed; continuing"
+    fi
+  done
 }
 
 install_quarto() {
@@ -305,6 +334,7 @@ main() {
   preflight
   install_miniforge
   conda_install_packages
+  install_cran_packages
   install_quarto
   install_wrappers
   fix_irkernel_kernelspec

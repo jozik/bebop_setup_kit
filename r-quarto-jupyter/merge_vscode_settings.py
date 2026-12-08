@@ -22,6 +22,11 @@ SETTINGS_PATH = Path.home() / ".vscode-server" / "data" / "Machine" / "settings.
 DESIRED = {
     "r.rterm.linux": str(Path.home() / ".local" / "bin" / "R"),
     "r.rpath.linux": str(Path.home() / ".local" / "bin" / "R"),
+    # vscode-R 3.x renamed rpath.* to executablePath (used by the language server)
+    # and rterm.* to consolePath (used by "R: Create R terminal"). The old keys
+    # above are kept for older extension versions.
+    "r.executablePath": str(Path.home() / ".local" / "bin" / "R"),
+    "r.consolePath": str(Path.home() / ".local" / "bin" / "R"),
     "r.bracketedPaste": True,
     "r.sessionWatcher": True,
     "r.alwaysUseActiveTerminal": True,
